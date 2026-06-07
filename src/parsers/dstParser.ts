@@ -20,6 +20,7 @@ export interface Stitch {
 
 export interface ColorThread {
   colorIndex: number;
+  hexColor?: string; // actual RGB hex from file (multi-color formats); undefined → use palette
   stitches: Stitch[];
 }
 
