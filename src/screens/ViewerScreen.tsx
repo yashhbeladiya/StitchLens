@@ -23,6 +23,30 @@ import StitchCanvas from '../components/StitchCanvas';
 
 type ViewerRouteProp = RouteProp<RootStackParamList, 'Viewer'>;
 
+// Decode a base64 string to Uint8Array without relying on atob, which can
+// silently truncate in some Hermes builds when the input contains line breaks.
+function decodeBase64(b64: string): Uint8Array {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const lookup = new Uint8Array(256);
+  for (let i = 0; i < chars.length; i++) { lookup[chars.charCodeAt(i)] = i; }
+  // strip whitespace and = padding so we can handle partial last groups
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const byteLen = Math.floor(clean.length * 3 / 4);
+  const out = new Uint8Array(byteLen);
+  let j = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const rem = clean.length - i;
+    const a = lookup[clean.charCodeAt(i)] ?? 0;
+    const b = lookup[clean.charCodeAt(i + 1)] ?? 0;
+    const c = rem > 2 ? (lookup[clean.charCodeAt(i + 2)] ?? 0) : 0;
+    const d = rem > 3 ? (lookup[clean.charCodeAt(i + 3)] ?? 0) : 0;
+    if (j < out.length) { out[j++] = (a << 2) | (b >> 4); }
+    if (rem > 2 && j < out.length) { out[j++] = ((b & 0xf) << 4) | (c >> 2); }
+    if (rem > 3 && j < out.length) { out[j++] = ((c & 0x3) << 6) | d; }
+  }
+  return out.slice(0, j);
+}
+
 export default function ViewerScreen() {
   const route = useRoute<ViewerRouteProp>();
   const { fileName, fileUri } = route.params;
@@ -41,11 +65,8 @@ export default function ViewerScreen() {
         setLoading(true);
         setError(null);
         const base64 = await RNFS.readFile(fileUri, 'base64');
-        const binary = atob(base64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
+        const bytes = decodeBase64(base64);
+        console.log(`[StitchLens] ${fileName}: ${bytes.length} bytes, first4=0x${[...bytes.slice(0,4)].map(b=>b.toString(16).padStart(2,'0')).join('')}`);
         const ext = fileName.toLowerCase().split('.').pop() ?? '';
         let parsed: DstParseResult;
         if (ext === 'pes')      { parsed = parsePes(bytes); }
@@ -55,9 +76,12 @@ export default function ViewerScreen() {
         else if (ext === 'sew') { parsed = parseSew(bytes); }
         else if (ext === 'hus') { parsed = parseHus(bytes); }
         else                    { parsed = parseDst(bytes); }
+        console.log(`[StitchLens] parsed: ${parsed.metadata.stitchCount} stitches, ${parsed.threads.length} threads`);
         setResult(parsed);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not read file');
+        const msg = e instanceof Error ? e.message : String(e);
+        console.error('[StitchLens] error:', msg);
+        setError(msg);
       } finally {
         setLoading(false);
       }

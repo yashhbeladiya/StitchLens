@@ -90,7 +90,7 @@ export default function StitchCanvas({ threads, width, height }: StitchCanvasPro
     const offsetY = (height - rangeY * scale) / 2;
 
     const tx = (x: number) => offsetX + (x - minX) * scale;
-    const ty = (y: number) => offsetY + (maxY - y) * scale;
+    const ty = (y: number) => offsetY + (y - minY) * scale;
 
     return threads.map(thread => {
       if (thread.stitches.length === 0) {
