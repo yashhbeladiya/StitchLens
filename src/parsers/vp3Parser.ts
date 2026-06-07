@@ -32,10 +32,10 @@ function readColorBlock(
   const distToNext = r.readU32BE();
   const blockEnd = r.position + distToNext;
 
-  const startX = signed32BE(r) / 100;
-  const startY = -(signed32BE(r) / 100);
-  const absX = (startX + centerX) * 10; // convert mm→0.1mm
-  const absY = (startY + centerY) * 10;
+  const startX = signed32BE(r) / 100; // raw int is in 0.01mm → /100 gives 0.1mm
+  const startY = signed32BE(r) / 100;
+  const absX = startX + centerX; // already in 0.1mm, no further scaling
+  const absY = startY + centerY;
 
   // Read thread color
   const numColors = r.readU8();
@@ -114,8 +114,8 @@ export function parseVp3(data: Uint8Array): DstParseResult {
   r.skip(7);
   skipVp3String(r); // comments/notes
   r.skip(32);
-  const centerX = signed32BE(r) / 100; // mm
-  const centerY = -(signed32BE(r) / 100);
+  const centerX = signed32BE(r) / 100; // raw int in 0.01mm → gives 0.1mm
+  const centerY = signed32BE(r) / 100;
   r.skip(27);
   skipVp3String(r);
   r.skip(24);

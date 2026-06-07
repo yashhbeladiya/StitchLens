@@ -33,7 +33,7 @@ export function parseXxx(data: Uint8Array): DstParseResult {
       const mx = r.readU16LE();
       const my = r.readU16LE();
       x += signed16(mx);
-      y -= signed16(my);
+      y += signed16(my);
       afterMove = true;
       jumpCount++;
       continue;
@@ -45,7 +45,7 @@ export function parseXxx(data: Uint8Array): DstParseResult {
     if (b1 !== 0x7f) {
       // Normal stitch
       x += signed8(b1);
-      y -= signed8(b2);
+      y += signed8(b2);
       const thr = threads[colorIdx] ?? threads[threads.length - 1];
       if (thr) {
         thr.stitches.push({ x, y, isMove: afterMove });
@@ -63,14 +63,14 @@ export function parseXxx(data: Uint8Array): DstParseResult {
     if (b2 === 0x01) {
       // Move
       x += signed8(b3);
-      y -= signed8(b4);
+      y += signed8(b4);
       afterMove = true;
       jumpCount++;
     } else if (b2 === 0x03) {
       // Trim + optional move
       afterMove = true;
       const cx = signed8(b3);
-      const cy = -signed8(b4);
+      const cy = signed8(b4);
       if (cx !== 0 || cy !== 0) {
         x += cx;
         y += cy;

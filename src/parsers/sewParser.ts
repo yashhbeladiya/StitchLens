@@ -1,17 +1,18 @@
 import { BinaryReader } from './binaryReader';
 import type { ColorThread, DstParseResult } from './dstParser';
 
-// SEW thread palette (79 entries) from pyembroidery EmbThreadSew.py
+// SEW thread palette (79 entries, index 0-78) from pyembroidery EmbThreadSew.py
 const SEW_PALETTE: number[] = [
-  0,0,16777215,16776983,16425056,6059593,4243504,6669000,11305150,16104651,
-  16711680,12615680,240,14992221,10824234,14004436,16577172,15782080,16760832,
-  13214848,10173771,10533068,8372764,12171705,10526880,10016445,12120304,3574688,
-  5211051,3697297,8299,15058378,16344939,14889247,14852488,11900020,14995353,
-  14797568,14790100,12779646,8388683,10510512,12599328,13295808,9017430,43520,
-  2198049,6139540,5029775,30578,7368816,15925247,11622424,13339143,16224891,
-  9988397,10645832,8082762,5192006,5388951,160,38622,11722067,16420795,14574750,
-  11882598,6182727,5015583,14998649,13339162,13019714,15511596,16285760,16770309,
-  16415354,7069696,3697838,13679280,14925441,
+  0x000000,0x000000,0xffffff,0xffff17,0xfaa060,0x5c7649,0x40c030,0x65c2c8,
+  0xac80be,0xf5bccb,0xff0000,0xc08000,0x0000f0,0xe4c35d,0xa52a2a,0xd5b0d4,
+  0xfcf294,0xf0d0c0,0xffc000,0xc9a480,0x9b3d4b,0xa0b8cc,0x7fc21c,0xb9b9b9,
+  0xa0a0a0,0x98d6bd,0xb8f0f0,0x368ba0,0x4f83ab,0x386a91,0x00206b,0xe5c5ca,
+  0xf9676b,0xe3311f,0xe2a188,0xb59474,0xe4cf99,0xe1cb00,0xe1add4,0xc3007e,
+  0x80004b,0xa060b0,0xc04020,0xcae0c0,0x899856,0x00aa00,0x218a21,0x5dae94,
+  0x4cbf8f,0x007772,0x707070,0xf2ffff,0xb15818,0xcb8a07,0xf7927b,0x98692d,
+  0xa27148,0x7b554a,0x4f3946,0x523a97,0x0000a0,0x0096de,0xb2dd53,0xfa8fbb,
+  0xde649e,0xb55066,0x5e5747,0x4c881f,0xe4dc79,0xcb8a1a,0xc6aa42,0xecb02c,
+  0xf88040,0xffe505,0xfa7a7a,0x6be000,0x386cae,0xd0bab0,0xe3be81,
 ];
 
 function toHex(rgb: number): string {
@@ -51,7 +52,7 @@ export function parseSew(data: Uint8Array): DstParseResult {
       const dx = b0 > 127 ? b0 - 256 : b0;
       const dy = b1 > 127 ? b1 - 256 : b1;
       x += dx;
-      y -= dy; // SEW negates Y
+      y += dy;
       const thr = threads[colorIdx] ?? threads[threads.length - 1];
       if (thr) {
         thr.stitches.push({ x, y, isMove: afterMove });
@@ -77,13 +78,13 @@ export function parseSew(data: Uint8Array): DstParseResult {
     } else if (ctrl === 0x04 || ctrl === 0x02) {
       // Move
       x += cx > 127 ? cx - 256 : cx;
-      y -= cy > 127 ? cy - 256 : cy;
+      y += cy > 127 ? cy - 256 : cy;
       afterMove = true;
       jumpCount++;
     } else if (ctrl === 0x10) {
       // Stitch with extra delta encoding
       x += cx > 127 ? cx - 256 : cx;
-      y -= cy > 127 ? cy - 256 : cy;
+      y += cy > 127 ? cy - 256 : cy;
       const thr = threads[colorIdx] ?? threads[threads.length - 1];
       if (thr) {
         thr.stitches.push({ x, y, isMove: afterMove });
