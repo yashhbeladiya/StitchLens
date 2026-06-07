@@ -1,40 +1,72 @@
 import React, { useMemo } from 'react';
-import { View, useWindowDimensions, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import {
+  GestureDetector,
+  usePinchGesture,
+  usePanGesture,
+  useTapGesture,
+  useSimultaneousGestures,
+  useExclusiveGestures,
+} from 'react-native-gesture-handler';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  useAnimatedProps,
+  withSpring,
+  type SharedValue,
+} from 'react-native-reanimated';
 import type { ColorThread } from '../parsers/dstParser';
 
-// Default colour palette — used because DST files don't store actual thread colours.
-// One colour per thread segment, cycling through the list if there are more threads than colours.
 const THREAD_COLORS = [
-  '#e63946', // red
-  '#2196f3', // blue
-  '#4caf50', // green
-  '#ff9800', // orange
-  '#9c27b0', // purple
-  '#00bcd4', // cyan
-  '#ff5722', // deep orange
-  '#607d8b', // slate
-  '#f06292', // pink
-  '#26a69a', // teal
+  '#e63946', '#2196f3', '#4caf50', '#ff9800',
+  '#9c27b0', '#00bcd4', '#ff5722', '#607d8b',
+  '#f06292', '#26a69a',
 ];
+
+// --- AnimatedPath ---
+// Defined outside the component so it is never re-created on re-render.
+// Reanimated.createAnimatedComponent wraps react-native-svg's Path so that
+// animated props (like strokeWidth) can be driven directly from the UI thread.
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+interface ThreadPathProps {
+  d: string;
+  color: string;
+  scaleVal: SharedValue<number>;
+}
+
+// One AnimatedPath per thread colour.
+// useAnimatedProps runs a worklet on the UI thread that keeps strokeWidth
+// inversely proportional to the current zoom level, so stitches stay
+// 1 visual pixel wide at any zoom level.
+function ThreadPath({ d, color, scaleVal }: ThreadPathProps) {
+  const animatedProps = useAnimatedProps(() => ({
+    strokeWidth: 1 / scaleVal.value,
+  }));
+  return (
+    <AnimatedPath
+      animatedProps={animatedProps}
+      d={d}
+      stroke={color}
+      fill="none"
+    />
+  );
+}
+
+// --- StitchCanvas ---
 
 interface StitchCanvasProps {
   threads: ColorThread[];
+  width: number;
+  height: number;
 }
 
-export default function StitchCanvas({ threads }: StitchCanvasProps) {
-  const { width } = useWindowDimensions();
-  const canvasWidth = width - 32; // 16dp padding on each side
+export default function StitchCanvas({ threads, width, height }: StitchCanvasProps) {
+  const paths = useMemo(() => {
+    if (width === 0 || height === 0) { return []; }
 
-  // useMemo caches this entire computation.
-  // It only reruns when `threads` or `canvasWidth` changes.
-  const { paths, svgHeight } = useMemo(() => {
-    // --- Step 1: find the bounding box across all threads ---
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const thread of threads) {
       for (const s of thread.stitches) {
         if (s.x < minX) { minX = s.x; }
@@ -46,71 +78,111 @@ export default function StitchCanvas({ threads }: StitchCanvasProps) {
 
     const rangeX = maxX - minX;
     const rangeY = maxY - minY;
+    if (rangeX === 0 || rangeY === 0 || !isFinite(rangeX)) { return []; }
 
-    if (rangeX === 0 || rangeY === 0 || !isFinite(rangeX)) {
-      return { paths: [], svgHeight: canvasWidth };
-    }
+    const padding = 8;
+    const scale = Math.min(
+      (width - padding * 2) / rangeX,
+      (height - padding * 2) / rangeY,
+    );
 
-    // --- Step 2: scale so the design fills the full canvas width ---
-    // Using rangeX as the scale base ensures the design never appears
-    // cramped to one side regardless of aspect ratio.
-    const scale = canvasWidth / rangeX;
-    const svgH = Math.round(rangeY * scale);
+    const offsetX = (width - rangeX * scale) / 2;
+    const offsetY = (height - rangeY * scale) / 2;
 
-    // --- Step 3: coordinate transform functions ---
-    // tx: shift so minX maps to 0, then scale to pixels
-    const tx = (x: number) => Math.round((x - minX) * scale);
-    // ty: flip Y axis (DST Y increases up; SVG Y increases down) then scale
-    const ty = (y: number) => Math.round((maxY - y) * scale);
+    const tx = (x: number) => offsetX + (x - minX) * scale;
+    const ty = (y: number) => offsetY + (maxY - y) * scale;
 
-    // --- Step 4: build one SVG path string per thread ---
-    const builtPaths = threads.map(thread => {
+    return threads.map(thread => {
       if (thread.stitches.length === 0) {
         return { d: '', color: THREAD_COLORS[thread.colorIndex % THREAD_COLORS.length] };
       }
-
       const parts = new Array<string>(thread.stitches.length);
       const first = thread.stitches[0];
-      parts[0] = `M ${tx(first.x)} ${ty(first.y)}`;
+      parts[0] = `M ${tx(first.x).toFixed(1)} ${ty(first.y).toFixed(1)}`;
       for (let i = 1; i < thread.stitches.length; i++) {
         const s = thread.stitches[i];
-        // isMove = true after a jump: lift the pen and move without drawing
         parts[i] = s.isMove
-          ? `M ${tx(s.x)} ${ty(s.y)}`
-          : `L ${tx(s.x)} ${ty(s.y)}`;
+          ? `M ${tx(s.x).toFixed(1)} ${ty(s.y).toFixed(1)}`
+          : `L ${tx(s.x).toFixed(1)} ${ty(s.y).toFixed(1)}`;
       }
-
       return {
         d: parts.join(' '),
         color: THREAD_COLORS[thread.colorIndex % THREAD_COLORS.length],
       };
     });
+  }, [threads, width, height]);
 
-    return { paths: builtPaths, svgHeight: svgH };
-  }, [threads, canvasWidth]);
+  // --- Shared values ---
+  const scaleVal = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+  const savedTX = useSharedValue(0);
+  const savedTY = useSharedValue(0);
+
+  // --- Gestures (JS-thread callbacks, no 'worklet' directive) ---
+  const pinchGesture = usePinchGesture({
+    onUpdate: (e) => {
+      scaleVal.value = Math.max(0.5, Math.min(savedScale.value * e.scale, 20));
+    },
+    onFinalize: () => {
+      savedScale.value = scaleVal.value;
+    },
+  });
+
+  const panGesture = usePanGesture({
+    onUpdate: (e) => {
+      translateX.value = savedTX.value + e.translationX;
+      translateY.value = savedTY.value + e.translationY;
+    },
+    onFinalize: () => {
+      savedTX.value = translateX.value;
+      savedTY.value = translateY.value;
+    },
+  });
+
+  const doubleTap = useTapGesture({
+    numberOfTaps: 2,
+    onFinalize: () => {
+      scaleVal.value = withSpring(1);
+      savedScale.value = 1;
+      translateX.value = withSpring(0);
+      translateY.value = withSpring(0);
+      savedTX.value = 0;
+      savedTY.value = 0;
+    },
+  });
+
+  // Separate the simultaneous composition into its own variable first
+  // (avoids calling a hook inside another hook's argument list)
+  const zoomAndPan = useSimultaneousGestures(pinchGesture, panGesture);
+  const gesture = useExclusiveGestures(doubleTap, zoomAndPan);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: scaleVal.value },
+    ],
+  }));
 
   return (
-    <View style={[styles.container, { height: svgHeight }]}>
-      <Svg width={canvasWidth} height={svgHeight}>
-        {paths.map((p, i) => (
-          <Path
-            key={i}
-            d={p.d}
-            stroke={p.color}
-            strokeWidth={1.2}
-            fill="none"
-          />
-        ))}
-      </Svg>
-    </View>
+    <GestureDetector gesture={gesture}>
+      <View style={{ width, height, overflow: 'hidden' }}>
+        <Animated.View style={[{ width, height }, animatedStyle]}>
+          <Svg width={width} height={height}>
+            {paths.map((p, i) => (
+              // ThreadPath keeps stroke visually 1px wide at any zoom level
+              <ThreadPath
+                key={i}
+                d={p.d}
+                color={p.color}
+                scaleVal={scaleVal}
+              />
+            ))}
+          </Svg>
+        </Animated.View>
+      </View>
+    </GestureDetector>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-});
