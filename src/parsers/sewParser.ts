@@ -52,7 +52,7 @@ export function parseSew(data: Uint8Array): DstParseResult {
       const dx = b0 > 127 ? b0 - 256 : b0;
       const dy = b1 > 127 ? b1 - 256 : b1;
       x += dx;
-      y += dy;
+      y -= dy;
       const thr = threads[colorIdx] ?? threads[threads.length - 1];
       if (thr) {
         thr.stitches.push({ x, y, isMove: afterMove });
@@ -78,13 +78,13 @@ export function parseSew(data: Uint8Array): DstParseResult {
     } else if (ctrl === 0x04 || ctrl === 0x02) {
       // Move
       x += cx > 127 ? cx - 256 : cx;
-      y += cy > 127 ? cy - 256 : cy;
+      y -= cy > 127 ? cy - 256 : cy;
       afterMove = true;
       jumpCount++;
     } else if (ctrl === 0x10) {
       // Stitch with extra delta encoding
       x += cx > 127 ? cx - 256 : cx;
-      y += cy > 127 ? cy - 256 : cy;
+      y -= cy > 127 ? cy - 256 : cy;
       const thr = threads[colorIdx] ?? threads[threads.length - 1];
       if (thr) {
         thr.stitches.push({ x, y, isMove: afterMove });

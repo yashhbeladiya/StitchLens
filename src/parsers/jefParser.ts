@@ -56,7 +56,7 @@ export function parseJef(data: Uint8Array): DstParseResult {
       const dx = b0 > 127 ? b0 - 256 : b0;
       const dy = b1 > 127 ? b1 - 256 : b1;
       x += dx;
-      y += dy;
+      y -= dy;
       const thr = threads[colorIdx] ?? threads[threads.length - 1];
       if (thr) {
         thr.stitches.push({ x, y, isMove: afterMove });
@@ -77,7 +77,7 @@ export function parseJef(data: Uint8Array): DstParseResult {
     if (ctrl === 0x02) {
       // Move (jump)
       x += cdx;
-      y += cdy;
+      y -= cdy;
       afterMove = true;
       jumpCount++;
     } else if (ctrl === 0x01) {
