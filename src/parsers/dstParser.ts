@@ -163,7 +163,7 @@ export function parseDst(data: Uint8Array): DstParseResult {
     }
 
     x += record.dx;
-    y += record.dy;
+    y -= record.dy;
 
     if (record.type === 'JUMP') {
       jumpCount++;
