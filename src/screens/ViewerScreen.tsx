@@ -11,6 +11,12 @@ import { useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import RNFS from 'react-native-fs';
 import { parseDst } from '../parsers/dstParser';
+import { parsePes } from '../parsers/pesParser';
+import { parseJef } from '../parsers/jefParser';
+import { parseVp3 } from '../parsers/vp3Parser';
+import { parseXxx } from '../parsers/xxxParser';
+import { parseSew } from '../parsers/sewParser';
+import { parseHus } from '../parsers/husParser';
 import type { DstParseResult } from '../parsers/dstParser';
 import type { RootStackParamList } from '../navigation/AppNavigator';
 import StitchCanvas from '../components/StitchCanvas';
@@ -40,7 +46,16 @@ export default function ViewerScreen() {
         for (let i = 0; i < binary.length; i++) {
           bytes[i] = binary.charCodeAt(i);
         }
-        setResult(parseDst(bytes));
+        const ext = fileName.toLowerCase().split('.').pop() ?? '';
+        let parsed: DstParseResult;
+        if (ext === 'pes')      { parsed = parsePes(bytes); }
+        else if (ext === 'jef') { parsed = parseJef(bytes); }
+        else if (ext === 'vp3') { parsed = parseVp3(bytes); }
+        else if (ext === 'xxx') { parsed = parseXxx(bytes); }
+        else if (ext === 'sew') { parsed = parseSew(bytes); }
+        else if (ext === 'hus') { parsed = parseHus(bytes); }
+        else                    { parsed = parseDst(bytes); }
+        setResult(parsed);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Could not read file');
       } finally {

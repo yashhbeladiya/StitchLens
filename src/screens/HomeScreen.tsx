@@ -37,7 +37,9 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>StitchLens</Text>
-      <Text style={styles.subtitle}>Open a .dst embroidery file to begin</Text>
+      <Text style={styles.subtitle}>
+        Supported formats:{'\n'}DST · PES · JEF · VP3 · XXX · SEW · HUS
+      </Text>
       <TouchableOpacity
         style={styles.button}
         onPress={handlePickFile}
@@ -45,7 +47,7 @@ export default function HomeScreen() {
         {picking ? (
           <ActivityIndicator color="#fff" />
         ) : (
-          <Text style={styles.buttonText}>Open .dst File</Text>
+          <Text style={styles.buttonText}>Open Embroidery File</Text>
         )}
       </TouchableOpacity>
     </View>

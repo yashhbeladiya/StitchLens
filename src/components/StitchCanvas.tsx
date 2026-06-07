@@ -94,7 +94,7 @@ export default function StitchCanvas({ threads, width, height }: StitchCanvasPro
 
     return threads.map(thread => {
       if (thread.stitches.length === 0) {
-        return { d: '', color: THREAD_COLORS[thread.colorIndex % THREAD_COLORS.length] };
+        return { d: '', color: thread.hexColor ?? THREAD_COLORS[thread.colorIndex % THREAD_COLORS.length] };
       }
       const parts = new Array<string>(thread.stitches.length);
       const first = thread.stitches[0];
@@ -107,7 +107,7 @@ export default function StitchCanvas({ threads, width, height }: StitchCanvasPro
       }
       return {
         d: parts.join(' '),
-        color: THREAD_COLORS[thread.colorIndex % THREAD_COLORS.length],
+        color: thread.hexColor ?? THREAD_COLORS[thread.colorIndex % THREAD_COLORS.length],
       };
     });
   }, [threads, width, height]);
