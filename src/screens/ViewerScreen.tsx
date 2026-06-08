@@ -2,13 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
+  TouchableOpacity,
   ActivityIndicator,
   ScrollView,
   StyleSheet,
   type LayoutChangeEvent,
 } from 'react-native';
-import { useRoute } from '@react-navigation/native';
+import { useRoute, useNavigation } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import type { RootStackParamList } from '../navigation/AppNavigator';
 import RNFS from 'react-native-fs';
 import { parseDst } from '../parsers/dstParser';
 import { parsePes } from '../parsers/pesParser';
@@ -18,10 +21,10 @@ import { parseXxx } from '../parsers/xxxParser';
 import { parseSew } from '../parsers/sewParser';
 import { parseHus } from '../parsers/husParser';
 import type { DstParseResult } from '../parsers/dstParser';
-import type { RootStackParamList } from '../navigation/AppNavigator';
 import StitchCanvas from '../components/StitchCanvas';
 
 type ViewerRouteProp = RouteProp<RootStackParamList, 'Viewer'>;
+type ViewerNavProp  = StackNavigationProp<RootStackParamList, 'Viewer'>;
 
 // Decode a base64 string to Uint8Array without relying on atob, which can
 // silently truncate in some Hermes builds when the input contains line breaks.
@@ -49,6 +52,7 @@ function decodeBase64(b64: string): Uint8Array {
 
 export default function ViewerScreen() {
   const route = useRoute<ViewerRouteProp>();
+  const navigation = useNavigation<ViewerNavProp>();
   const { fileName, fileUri } = route.params;
 
   const [loading, setLoading] = useState(true);
@@ -134,6 +138,13 @@ export default function ViewerScreen() {
       <View style={styles.hint}>
         <Text style={styles.hintText}>Pinch to zoom · Double-tap to reset</Text>
       </View>
+
+      {/* Estimate Cost button */}
+      <TouchableOpacity
+        style={styles.estimateBtn}
+        onPress={() => navigation.navigate('Estimator', { fileName, threads, metadata })}>
+        <Text style={styles.estimateBtnText}>Estimate Cost</Text>
+      </TouchableOpacity>
 
       {/* Metadata section — fixed max height, scrollable */}
       <ScrollView style={styles.metaScroll} contentContainerStyle={styles.metaContent}>
@@ -249,4 +260,17 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontSize: 14, color: '#444' },
   rowValue: { fontSize: 14, fontWeight: '500', color: '#1a1a1a' },
+  estimateBtn: {
+    marginHorizontal: 12,
+    marginBottom: 8,
+    backgroundColor: '#2563eb',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  estimateBtnText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
 });
