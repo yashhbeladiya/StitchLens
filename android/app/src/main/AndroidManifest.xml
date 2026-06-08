@@ -22,6 +22,48 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+
+        <!-- file:// scheme — matched by extension path (older file managers, ADB, local storage) -->
+        <intent-filter android:label="@string/app_name">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.dst" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.DST" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.pes" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.PES" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.jef" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.JEF" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.vp3" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.VP3" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.xxx" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.XXX" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.sew" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.SEW" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.hus" />
+            <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.HUS" />
+        </intent-filter>
+
+        <!-- content:// scheme — modern file managers (Google Files, Samsung My Files, etc.) -->
+        <intent-filter android:label="@string/app_name">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.dst" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.DST" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.pes" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.PES" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.jef" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.JEF" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.vp3" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.VP3" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.xxx" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.XXX" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.sew" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.SEW" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.hus" />
+            <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.HUS" />
+        </intent-filter>
       </activity>
     </application>
 </manifest>
