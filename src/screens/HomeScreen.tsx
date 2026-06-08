@@ -40,6 +40,7 @@ export default function HomeScreen() {
       <Text style={styles.subtitle}>
         Supported formats:{'\n'}DST · PES · JEF · VP3 · XXX · SEW · HUS
       </Text>
+
       <TouchableOpacity
         style={styles.button}
         onPress={handlePickFile}
@@ -50,6 +51,19 @@ export default function HomeScreen() {
           <Text style={styles.buttonText}>Open Embroidery File</Text>
         )}
       </TouchableOpacity>
+
+      <View style={styles.secondaryRow}>
+        <TouchableOpacity
+          style={styles.secondaryBtn}
+          onPress={() => navigation.navigate('JobHistory')}>
+          <Text style={styles.secondaryBtnText}>Job History</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.secondaryBtn}
+          onPress={() => navigation.navigate('PricingSettings')}>
+          <Text style={styles.secondaryBtnText}>Pricing Settings</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -85,6 +99,24 @@ const styles = StyleSheet.create({
   buttonText: {
     color: '#fff',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  secondaryRow: {
+    flexDirection: 'row',
+    marginTop: 16,
+    gap: 12,
+  },
+  secondaryBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#2563eb',
+    alignItems: 'center',
+  },
+  secondaryBtnText: {
+    color: '#2563eb',
+    fontSize: 14,
     fontWeight: '600',
   },
 });
