@@ -1,37 +1,37 @@
 import { Platform } from 'react-native';
 
 export const Colors = {
-  // Primary - Indigo
-  primary: '#4F46E5',
-  primaryDark: '#3730A3',
-  primaryLight: '#EEF2FF',
-  primaryMid: '#6366F1',
+  // Primary — Deep Ink
+  primary: '#1B2E4A',
+  primaryDark: '#0F1C2B',
+  primaryLight: '#E5EBF3',
+  primaryMid: '#2D4A6B',
 
-  // Accent - Amber (thread gold)
-  accent: '#F59E0B',
-  accentLight: '#FEF3C7',
-  accentDark: '#D97706',
+  // Accent — Thread Copper
+  accent: '#C4763B',
+  accentLight: '#F5E4CC',
+  accentDark: '#8C4E1A',
 
   // Backgrounds
-  background: '#F8FAFC',
+  background: '#F2EEE8',  // warm linen
   surface: '#FFFFFF',
 
   // Text
-  textPrimary: '#0F172A',
-  textSecondary: '#475569',
-  textTertiary: '#94A3B8',
+  textPrimary: '#1A2535',
+  textSecondary: '#4B5E72',
+  textTertiary: '#8498AE',
   textInverse: '#FFFFFF',
 
   // Semantic
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  error: '#EF4444',
-  errorLight: '#FEE2E2',
+  success: '#2A7A4E',
+  successLight: '#D8EFE3',
+  error: '#B53636',
+  errorLight: '#F5DADA',
 
   // Borders & Dividers
-  border: '#E2E8F0',
-  borderLight: '#F1F5F9',
-  divider: '#F1F5F9',
+  border: '#D8D2C8',
+  borderLight: '#EAE6DF',
+  divider: '#EAE6DF',
 } as const;
 
 export const Typography = {
