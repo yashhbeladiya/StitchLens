@@ -8,6 +8,7 @@ import {
   ScrollView,
   Dimensions,
   StatusBar,
+  Image,
 } from 'react-native';
 import { pick, types } from '@react-native-documents/picker';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -18,7 +19,6 @@ import type { RecentFile } from '../store/RecentFilesStore';
 import AppLogo from '../components/AppLogo';
 import EmptyState from '../components/EmptyState';
 import { SkeletonCard } from '../components/Skeleton';
-import MiniCanvas from '../components/MiniCanvas';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 
 type HomeNavProp = StackNavigationProp<RootStackParamList, 'Home'>;
@@ -151,18 +151,17 @@ function DesignCard({ file, onPress }: { file: RecentFile; onPress: () => void }
 
   return (
     <TouchableOpacity style={[styles.card, { width: CARD_WIDTH }]} onPress={onPress} activeOpacity={0.82}>
-      {/* Thumbnail */}
+      {/* Thumbnail — real PNG rendered from stitch data */}
       <View style={styles.cardThumb}>
-        {file.thumbnail.length > 0 ? (
-          <MiniCanvas
-            segments={file.thumbnail}
-            width={CARD_WIDTH - 24}
-            height={THUMB_HEIGHT}
-            backgroundColor={Colors.background}
+        {file.thumbnailPath ? (
+          <Image
+            source={{ uri: `file://${file.thumbnailPath}` }}
+            style={styles.cardThumbImage}
+            resizeMode="contain"
           />
         ) : (
           <View style={styles.cardThumbPlaceholder}>
-            <Text style={styles.cardThumbPlaceholderText}>No Preview</Text>
+            <Text style={styles.cardThumbPlaceholderText}>Open to generate preview</Text>
           </View>
         )}
       </View>
@@ -329,6 +328,11 @@ const styles = StyleSheet.create({
     height: THUMB_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  cardThumbImage: {
+    width: '100%',
+    height: THUMB_HEIGHT,
+    borderRadius: Radius.md,
   },
   cardThumbPlaceholder: {
     flex: 1,

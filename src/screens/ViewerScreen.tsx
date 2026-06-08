@@ -22,7 +22,8 @@ import { parseSew } from '../parsers/sewParser';
 import { parseHus } from '../parsers/husParser';
 import type { DstParseResult } from '../parsers/dstParser';
 import StitchCanvas from '../components/StitchCanvas';
-import { saveRecentFile } from '../store/RecentFilesStore';
+import { saveRecentFile, makeRecentFileId } from '../store/RecentFilesStore';
+import { generateThumbnail } from '../utils/ThumbnailGenerator';
 import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 
 type ViewerRouteProp = RouteProp<RootStackParamList, 'Viewer'>;
@@ -88,17 +89,22 @@ export default function ViewerScreen() {
           (t, i) => t.hexColor ?? THREAD_PALETTE[i % THREAD_PALETTE.length],
         );
 
-        // Persist to recent files (non-blocking)
-        saveRecentFile(
-          fileName,
-          fileUri,
-          parsed.metadata.stitchCount,
-          parsed.threads.length,
-          parsed.metadata.widthMm,
-          parsed.metadata.heightMm,
-          parsed.threads,
-          colors,
-        );
+        // Generate PNG thumbnail then persist to recent files.
+        // Both run after parsing so they don't delay showing the viewer.
+        const fileId = makeRecentFileId();
+        generateThumbnail(fileId, parsed.threads, colors).then(thumbnailPath => {
+          saveRecentFile(
+            fileId,
+            fileName,
+            fileUri,
+            parsed.metadata.stitchCount,
+            parsed.threads.length,
+            parsed.metadata.widthMm,
+            parsed.metadata.heightMm,
+            colors,
+            thumbnailPath,
+          );
+        });
 
         setResult(parsed);
       } catch (e) {

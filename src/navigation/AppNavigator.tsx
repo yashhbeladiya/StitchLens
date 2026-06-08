@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import type { StackHeaderProps } from '@react-navigation/stack';
 import HomeScreen from '../screens/HomeScreen';
@@ -18,6 +18,29 @@ export type RootStackParamList = {
   PricingSettings: undefined;
   JobHistory: undefined;
 };
+
+const EMBROIDERY_EXTS = new Set(['dst', 'pes', 'jef', 'vp3', 'xxx', 'sew', 'hus']);
+
+// Extracts a display filename from either a file:// or content:// URI.
+// Content providers like Downloads encode the real path as raw:/…/file.dst inside the URI.
+function fileNameFromUri(uri: string): string {
+  try {
+    const decoded = decodeURIComponent(uri);
+    const rawMatch = decoded.match(/raw:[/\\]+.*[/\\]([^/\\?]+)$/);
+    if (rawMatch) return rawMatch[1];
+    const last = decoded.split('/').pop()?.split('?')[0] ?? '';
+    return last || 'design';
+  } catch {
+    return 'design';
+  }
+}
+
+function isEmbroideryUri(uri: string): boolean {
+  const ext = fileNameFromUri(uri).split('.').pop()?.toLowerCase() ?? '';
+  return EMBROIDERY_EXTS.has(ext);
+}
+
+const navRef = createNavigationContainerRef<RootStackParamList>();
 
 const Stack = createStackNavigator<RootStackParamList>();
 
@@ -40,8 +63,41 @@ function SecondaryHeader({ navigation, route, options }: StackHeaderProps) {
 }
 
 export default function AppNavigator() {
+  const pendingUri = useRef<string | null>(null);
+
+  function openFileUri(uri: string) {
+    const fileName = fileNameFromUri(uri);
+    if (navRef.isReady()) {
+      navRef.navigate('Viewer', { fileUri: uri, fileName });
+    } else {
+      pendingUri.current = uri;
+    }
+  }
+
+  useEffect(() => {
+    // Cold start: app was launched by tapping an embroidery file
+    Linking.getInitialURL().then(url => {
+      if (url && isEmbroideryUri(url)) openFileUri(url);
+    });
+
+    // Warm start: file tapped while app is already running
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (isEmbroideryUri(url)) openFileUri(url);
+    });
+
+    return () => sub.remove();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleNavigationReady() {
+    if (pendingUri.current) {
+      openFileUri(pendingUri.current);
+      pendingUri.current = null;
+    }
+  }
+
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navRef} onReady={handleNavigationReady}>
       <Stack.Navigator
         initialRouteName="Home"
         screenOptions={{
