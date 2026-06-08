@@ -12,43 +12,41 @@ import {
 } from 'react-native';
 import { loadPricing, savePricing } from '../estimator/PricingConfig';
 import type { ThreadType } from '../types/estimator';
+import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 
-// All numeric fields are kept as strings while the user types.
-// We only convert to numbers at save time.
 interface DraftConfig {
   threadType: ThreadType;
-  polyesterPricePerGram: string;
+  polyesterPricePerGram:  string;
   polyesterMetersPerGram: string;
-  rayonPricePerGram: string;
-  rayonMetersPerGram: string;
-  wastePct: string;           // user sees "15", we store 0.15
-  beadPricePerPiece: string;
-  sequinPricePerPiece: string;
-  fabricPricePerCm2: string;
-  foamPricePerCm2: string;
-  backingPricePerCm2: string;
+  rayonPricePerGram:      string;
+  rayonMetersPerGram:     string;
+  wastePct:               string;
+  beadPricePerPiece:      string;
+  sequinPricePerPiece:    string;
+  fabricPricePerCm2:      string;
+  foamPricePerCm2:        string;
+  backingPricePerCm2:     string;
 }
 
 export default function PricingSettingsScreen() {
-  const [draft, setDraft] = useState<DraftConfig | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [draft, setDraft]         = useState<DraftConfig | null>(null);
+  const [saving, setSaving]       = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
 
-  // Load saved pricing on mount and populate draft strings
   useEffect(() => {
     loadPricing().then(p => {
       setDraft({
-        threadType: p.threadType,
-        polyesterPricePerGram:  String(p.polyesterPricePerGram),
-        polyesterMetersPerGram: String(p.polyesterMetersPerGram),
-        rayonPricePerGram:      String(p.rayonPricePerGram),
-        rayonMetersPerGram:     String(p.rayonMetersPerGram),
-        wastePct:               String(Math.round(p.wasteFactor * 100)),
-        beadPricePerPiece:      String(p.beadPricePerPiece),
-        sequinPricePerPiece:    String(p.sequinPricePerPiece),
-        fabricPricePerCm2:      String(p.fabricPricePerCm2),
-        foamPricePerCm2:        String(p.foamPricePerCm2),
-        backingPricePerCm2:     String(p.backingPricePerCm2),
+        threadType:              p.threadType,
+        polyesterPricePerGram:   String(p.polyesterPricePerGram),
+        polyesterMetersPerGram:  String(p.polyesterMetersPerGram),
+        rayonPricePerGram:       String(p.rayonPricePerGram),
+        rayonMetersPerGram:      String(p.rayonMetersPerGram),
+        wastePct:                String(Math.round(p.wasteFactor * 100)),
+        beadPricePerPiece:       String(p.beadPricePerPiece),
+        sequinPricePerPiece:     String(p.sequinPricePerPiece),
+        fabricPricePerCm2:       String(p.fabricPricePerCm2),
+        foamPricePerCm2:         String(p.foamPricePerCm2),
+        backingPricePerCm2:      String(p.backingPricePerCm2),
       });
     });
   }, []);
@@ -62,17 +60,17 @@ export default function PricingSettingsScreen() {
     setSaving(true);
     try {
       await savePricing({
-        threadType:              draft.threadType,
-        polyesterPricePerGram:   parseFloatOr(draft.polyesterPricePerGram, 1.5),
-        polyesterMetersPerGram:  parseFloatOr(draft.polyesterMetersPerGram, 130),
-        rayonPricePerGram:       parseFloatOr(draft.rayonPricePerGram, 2.0),
-        rayonMetersPerGram:      parseFloatOr(draft.rayonMetersPerGram, 110),
-        wasteFactor:             parseFloatOr(draft.wastePct, 15) / 100,
-        beadPricePerPiece:       parseFloatOr(draft.beadPricePerPiece, 0.5),
-        sequinPricePerPiece:     parseFloatOr(draft.sequinPricePerPiece, 0.3),
-        fabricPricePerCm2:       parseFloatOr(draft.fabricPricePerCm2, 0.8),
-        foamPricePerCm2:         parseFloatOr(draft.foamPricePerCm2, 0.6),
-        backingPricePerCm2:      parseFloatOr(draft.backingPricePerCm2, 0.2),
+        threadType:             draft.threadType,
+        polyesterPricePerGram:  parseFloatOr(draft.polyesterPricePerGram, 1.5),
+        polyesterMetersPerGram: parseFloatOr(draft.polyesterMetersPerGram, 130),
+        rayonPricePerGram:      parseFloatOr(draft.rayonPricePerGram, 2.0),
+        rayonMetersPerGram:     parseFloatOr(draft.rayonMetersPerGram, 110),
+        wasteFactor:            parseFloatOr(draft.wastePct, 15) / 100,
+        beadPricePerPiece:      parseFloatOr(draft.beadPricePerPiece, 0.5),
+        sequinPricePerPiece:    parseFloatOr(draft.sequinPricePerPiece, 0.3),
+        fabricPricePerCm2:      parseFloatOr(draft.fabricPricePerCm2, 0.8),
+        foamPricePerCm2:        parseFloatOr(draft.foamPricePerCm2, 0.6),
+        backingPricePerCm2:     parseFloatOr(draft.backingPricePerCm2, 0.2),
       });
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2000);
@@ -84,166 +82,98 @@ export default function PricingSettingsScreen() {
   if (!draft) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={Colors.primary} />
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
 
-        {/* Thread type toggle */}
-        <SectionHeader title="Default Thread Type" />
+        {/* ── Default thread type ──────────────────────────── */}
+        <SectionLabel title="Default Thread Type" />
         <View style={styles.card}>
           <View style={styles.toggleRow}>
-            <ToggleButton
-              label="Polyester"
-              active={draft.threadType === 'polyester'}
-              onPress={() => set('threadType', 'polyester')}
-            />
-            <ToggleButton
-              label="Rayon"
-              active={draft.threadType === 'rayon'}
-              onPress={() => set('threadType', 'rayon')}
-            />
+            <ToggleBtn label="Polyester" active={draft.threadType === 'polyester'} onPress={() => set('threadType', 'polyester')} />
+            <ToggleBtn label="Rayon"     active={draft.threadType === 'rayon'}     onPress={() => set('threadType', 'rayon')} />
           </View>
-          <Text style={styles.hint}>
-            You can override this per design on the estimator screen.
-          </Text>
+          <Text style={styles.hint}>Override per design on the estimator screen.</Text>
         </View>
 
-        {/* Polyester */}
-        <SectionHeader title="Polyester Thread" />
+        {/* ── Polyester ────────────────────────────────────── */}
+        <SectionLabel title="Polyester Thread" />
         <View style={styles.card}>
-          <PriceRow
-            label="Price per gram"
-            suffix="₹/g"
-            value={draft.polyesterPricePerGram}
-            onChange={v => set('polyesterPricePerGram', v)}
-          />
-          <PriceRow
-            label="Meters per gram"
-            suffix="m/g"
-            value={draft.polyesterMetersPerGram}
-            onChange={v => set('polyesterMetersPerGram', v)}
-          />
+          <PriceRow label="Price per gram"   suffix="₹/g"  value={draft.polyesterPricePerGram}  onChange={v => set('polyesterPricePerGram', v)} />
+          <PriceRow label="Meters per gram"  suffix="m/g"  value={draft.polyesterMetersPerGram} onChange={v => set('polyesterMetersPerGram', v)} isLast />
         </View>
 
-        {/* Rayon */}
-        <SectionHeader title="Rayon Thread" />
+        {/* ── Rayon ────────────────────────────────────────── */}
+        <SectionLabel title="Rayon Thread" />
         <View style={styles.card}>
-          <PriceRow
-            label="Price per gram"
-            suffix="₹/g"
-            value={draft.rayonPricePerGram}
-            onChange={v => set('rayonPricePerGram', v)}
-          />
-          <PriceRow
-            label="Meters per gram"
-            suffix="m/g"
-            value={draft.rayonMetersPerGram}
-            onChange={v => set('rayonMetersPerGram', v)}
-          />
+          <PriceRow label="Price per gram"   suffix="₹/g"  value={draft.rayonPricePerGram}  onChange={v => set('rayonPricePerGram', v)} />
+          <PriceRow label="Meters per gram"  suffix="m/g"  value={draft.rayonMetersPerGram} onChange={v => set('rayonMetersPerGram', v)} isLast />
         </View>
 
-        {/* Waste */}
-        <SectionHeader title="Waste Factor" />
+        {/* ── Waste factor ─────────────────────────────────── */}
+        <SectionLabel title="Waste Factor" />
         <View style={styles.card}>
-          <PriceRow
-            label="Waste %"
-            suffix="%"
-            value={draft.wastePct}
-            onChange={v => set('wastePct', v)}
-          />
+          <PriceRow label="Waste percentage" suffix="%"    value={draft.wastePct} onChange={v => set('wastePct', v)} isLast />
           <Text style={styles.hint}>
             Extra thread for tails, trims, and tension. 15% is a good default.
           </Text>
         </View>
 
-        {/* Other materials */}
-        <SectionHeader title="Other Materials" />
+        {/* ── Other materials ───────────────────────────────── */}
+        <SectionLabel title="Other Materials" />
         <View style={styles.card}>
-          <PriceRow
-            label="Bead price"
-            suffix="₹/piece"
-            value={draft.beadPricePerPiece}
-            onChange={v => set('beadPricePerPiece', v)}
-          />
-          <PriceRow
-            label="Sequin price"
-            suffix="₹/piece"
-            value={draft.sequinPricePerPiece}
-            onChange={v => set('sequinPricePerPiece', v)}
-          />
-          <PriceRow
-            label="Fabric / patch"
-            suffix="₹/cm²"
-            value={draft.fabricPricePerCm2}
-            onChange={v => set('fabricPricePerCm2', v)}
-          />
-          <PriceRow
-            label="Foam (3D puff)"
-            suffix="₹/cm²"
-            value={draft.foamPricePerCm2}
-            onChange={v => set('foamPricePerCm2', v)}
-          />
-          <PriceRow
-            label="Backing / stabilizer"
-            suffix="₹/cm²"
-            value={draft.backingPricePerCm2}
-            onChange={v => set('backingPricePerCm2', v)}
-          />
+          <PriceRow label="Bead price"           suffix="₹/pc"  value={draft.beadPricePerPiece}    onChange={v => set('beadPricePerPiece', v)} />
+          <PriceRow label="Sequin price"          suffix="₹/pc"  value={draft.sequinPricePerPiece}  onChange={v => set('sequinPricePerPiece', v)} />
+          <PriceRow label="Fabric / patch"        suffix="₹/cm²" value={draft.fabricPricePerCm2}    onChange={v => set('fabricPricePerCm2', v)} />
+          <PriceRow label="Foam (3D puff)"        suffix="₹/cm²" value={draft.foamPricePerCm2}      onChange={v => set('foamPricePerCm2', v)} />
+          <PriceRow label="Backing / stabilizer"  suffix="₹/cm²" value={draft.backingPricePerCm2}   onChange={v => set('backingPricePerCm2', v)} isLast />
         </View>
 
+        {/* ── Save button ───────────────────────────────────── */}
         <TouchableOpacity
-          style={[styles.saveButton, savedFlash && styles.saveButtonFlash]}
+          style={[styles.saveBtn, savedFlash && styles.saveBtnFlash]}
           onPress={handleSave}
-          disabled={saving}>
+          disabled={saving}
+          activeOpacity={0.88}>
           {saving
-            ? <ActivityIndicator color="#fff" />
-            : <Text style={styles.saveButtonText}>
-                {savedFlash ? 'Saved!' : 'Save Settings'}
-              </Text>
+            ? <ActivityIndicator color={Colors.surface} />
+            : <Text style={styles.saveBtnText}>{savedFlash ? '✓  Saved!' : 'Save Settings'}</Text>
           }
         </TouchableOpacity>
 
-        <View style={styles.bottomPad} />
+        <View style={{ height: 32 }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+// ── Sub-components ─────────────────────────────────────────────────────────────
 
-function SectionHeader({ title }: { title: string }) {
-  return <Text style={styles.sectionHeader}>{title}</Text>;
+function SectionLabel({ title }: { title: string }) {
+  return <Text style={styles.sectionLabel}>{title}</Text>;
 }
 
-function ToggleButton({
-  label, active, onPress,
-}: { label: string; active: boolean; onPress: () => void }) {
+function ToggleBtn({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
     <TouchableOpacity
       style={[styles.toggleBtn, active && styles.toggleBtnActive]}
-      onPress={onPress}>
-      <Text style={[styles.toggleBtnText, active && styles.toggleBtnTextActive]}>
-        {label}
-      </Text>
+      onPress={onPress}
+      activeOpacity={0.8}>
+      <Text style={[styles.toggleBtnText, active && styles.toggleBtnTextActive]}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 function PriceRow({
-  label, suffix, value, onChange,
-}: { label: string; suffix: string; value: string; onChange: (v: string) => void }) {
+  label, suffix, value, onChange, isLast,
+}: { label: string; suffix: string; value: string; onChange: (v: string) => void; isLast?: boolean }) {
   return (
-    <View style={styles.priceRow}>
+    <View style={[styles.priceRow, isLast && styles.lastRow]}>
       <Text style={styles.priceLabel}>{label}</Text>
       <View style={styles.inputWrap}>
         <TextInput
@@ -259,114 +189,80 @@ function PriceRow({
   );
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function parseFloatOr(s: string, fallback: number): number {
   const n = parseFloat(s);
   return isNaN(n) ? fallback : n;
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  flex:          { flex: 1, backgroundColor: '#f5f5f5' },
-  content:       { padding: 16 },
-  center:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  sectionHeader: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#888',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 16,
-    marginBottom: 6,
-    marginLeft: 4,
+  flex:    { flex: 1, backgroundColor: Colors.background },
+  content: { padding: Spacing.md },
+  center:  { flex: 1, justifyContent: 'center', alignItems: 'center' },
+
+  sectionLabel: {
+    ...Typography.label,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs,
+    marginLeft: 2,
   },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
     padding: 12,
     marginBottom: 4,
+    ...Shadows.sm,
   },
   hint: {
     fontSize: 12,
-    color: '#aaa',
-    marginTop: 6,
+    color: Colors.textTertiary,
+    marginTop: 8,
+    lineHeight: 16,
   },
-  toggleRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  toggleBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#d1d5db',
-    alignItems: 'center',
-  },
-  toggleBtnActive: {
-    borderColor: '#2563eb',
-    backgroundColor: '#eff6ff',
-  },
-  toggleBtnText: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
-  },
-  toggleBtnTextActive: {
-    color: '#2563eb',
-    fontWeight: '700',
-  },
+
+  // Toggle
+  toggleRow:           { flexDirection: 'row', gap: 10, marginBottom: 4 },
+  toggleBtn:           { flex: 1, paddingVertical: 11, borderRadius: Radius.md, borderWidth: 1.5, borderColor: Colors.border, alignItems: 'center' },
+  toggleBtnActive:     { borderColor: Colors.primary, backgroundColor: Colors.primaryLight },
+  toggleBtnText:       { fontSize: 14, color: Colors.textSecondary, fontWeight: '500' },
+  toggleBtnTextActive: { color: Colors.primary, fontWeight: '700' },
+
+  // Price rows
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: Colors.divider,
   },
-  priceLabel: {
-    flex: 1,
-    fontSize: 14,
-    color: '#374151',
-  },
-  inputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
+  lastRow:   { borderBottomWidth: 0 },
+  priceLabel:{ flex: 1, fontSize: 14, color: Colors.textSecondary },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   input: {
-    width: 80,
+    width: 84,
     borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 6,
+    borderColor: Colors.border,
+    borderRadius: Radius.sm,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     fontSize: 14,
-    color: '#111827',
+    color: Colors.textPrimary,
     textAlign: 'right',
-    backgroundColor: '#f9fafb',
+    backgroundColor: Colors.background,
   },
-  suffix: {
-    width: 52,
-    fontSize: 12,
-    color: '#9ca3af',
-  },
-  saveButton: {
-    marginTop: 24,
-    backgroundColor: '#2563eb',
+  suffix: { width: 48, fontSize: 12, color: Colors.textTertiary },
+
+  // Save button
+  saveBtn: {
+    marginTop: Spacing.lg,
+    backgroundColor: Colors.primary,
     paddingVertical: 16,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     alignItems: 'center',
+    ...Shadows.md,
   },
-  saveButtonFlash: {
-    backgroundColor: '#16a34a',
-  },
-  saveButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  bottomPad: { height: 32 },
+  saveBtnFlash: { backgroundColor: Colors.success },
+  saveBtnText:  { fontSize: 16, fontWeight: '700', color: Colors.surface },
 });

@@ -16,15 +16,14 @@ import { computeEstimate, buildShareText } from '../estimator/MaterialEstimator'
 import { saveJob, makeJobId } from '../estimator/JobStore';
 import type { ColorThread, DstMetadata } from '../parsers/dstParser';
 import type { PricingConfig, ThreadType, CostEstimate } from '../types/estimator';
+import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 
-// Fallback palette for DST/formats that don't embed colour names
 const THREAD_PALETTE = [
   '#e63946', '#457b9d', '#2a9d8f', '#e9c46a',
   '#f4a261', '#264653', '#8338ec', '#fb5607',
   '#06d6a0', '#118ab2',
 ];
 
-// Route params passed from ViewerScreen
 type EstimatorParams = {
   fileName: string;
   threads: ColorThread[];
@@ -36,49 +35,43 @@ export default function EstimatorScreen() {
   const route = useRoute<EstimatorRoute>();
   const { fileName, threads, metadata } = route.params;
 
-  const [pricing, setPricing] = useState<PricingConfig | null>(null);
-  const [threadType, setThreadType] = useState<ThreadType>('polyester');
-
-  // Material quantity inputs — kept as strings so TextInput works naturally
-  const [beadCount, setBeadCount]     = useState('0');
-  const [sequinCount, setSequinCount] = useState('0');
-  const [fabricArea, setFabricArea]   = useState('0');
-  const [foamArea, setFoamArea]       = useState('0');
+  const [pricing, setPricing]           = useState<PricingConfig | null>(null);
+  const [threadType, setThreadType]     = useState<ThreadType>('polyester');
+  const [beadCount, setBeadCount]       = useState('0');
+  const [sequinCount, setSequinCount]   = useState('0');
+  const [fabricArea, setFabricArea]     = useState('0');
+  const [foamArea, setFoamArea]         = useState('0');
   const [includeBacking, setIncludeBacking] = useState(true);
-  const [marginPct, setMarginPct]     = useState('0');
-  const [notes, setNotes]             = useState('');
-
-  const [saving, setSaving]           = useState(false);
-  const [savedFlash, setSavedFlash]   = useState(false);
+  const [marginPct, setMarginPct]       = useState('0');
+  const [notes, setNotes]               = useState('');
+  const [saving, setSaving]             = useState(false);
+  const [savedFlash, setSavedFlash]     = useState(false);
 
   useEffect(() => {
     loadPricing().then(p => {
       setPricing(p);
-      setThreadType(p.threadType); // default to whatever father set in Settings
+      setThreadType(p.threadType);
     });
   }, []);
 
-  // Hex colour per thread — use embedded colour if parser found one, else palette
   const threadColorHexes = threads.map(
     (t, i) => t.hexColor ?? THREAD_PALETTE[i % THREAD_PALETTE.length],
   );
 
-  // Merge the screen-level thread type override into pricing
   const activePricing: PricingConfig | null =
     pricing ? { ...pricing, threadType } : null;
 
-  // Compute the estimate inline — pure synchronous math, fast enough to run on every render
   const estimate: CostEstimate | null = activePricing
     ? computeEstimate({
         threads,
         threadColorHexes,
-        widthMm:       metadata.widthMm,
-        heightMm:      metadata.heightMm,
-        pricing:       activePricing,
-        beadCount:     p2f(beadCount, 0),
-        sequinCount:   p2f(sequinCount, 0),
-        fabricAreaCm2: p2f(fabricArea, 0),
-        foamAreaCm2:   p2f(foamArea, 0),
+        widthMm:         metadata.widthMm,
+        heightMm:        metadata.heightMm,
+        pricing:         activePricing,
+        beadCount:       p2f(beadCount, 0),
+        sequinCount:     p2f(sequinCount, 0),
+        fabricAreaCm2:   p2f(fabricArea, 0),
+        foamAreaCm2:     p2f(foamArea, 0),
         includeBacking,
         profitMarginPct: p2f(marginPct, 0),
       })
@@ -113,14 +106,14 @@ export default function EstimatorScreen() {
     try {
       await Share.open({ message: text });
     } catch {
-      // user dismissed the share sheet — do nothing
+      // user dismissed
     }
   }
 
   if (!pricing) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={Colors.primary} />
         <Text style={styles.loadingText}>Loading pricing…</Text>
       </View>
     );
@@ -131,92 +124,77 @@ export default function EstimatorScreen() {
 
   return (
     <ScrollView
-      style={styles.flex}
+      style={styles.scroll}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
 
-      {/* ── Thread type ─────────────────────────────────────────── */}
-      <SectionHeader title="Thread Type" />
-      <View style={styles.card}>
-        <View style={styles.toggleRow}>
-          <ToggleButton
-            label="Polyester"
-            active={threadType === 'polyester'}
-            onPress={() => setThreadType('polyester')}
-          />
-          <ToggleButton
-            label="Rayon"
-            active={threadType === 'rayon'}
-            onPress={() => setThreadType('rayon')}
-          />
+      {/* ── Design summary banner ────────────────────────── */}
+      <View style={styles.summaryBanner}>
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryValue}>{metadata.stitchCount.toLocaleString()}</Text>
+          <Text style={styles.summaryLabel}>Stitches</Text>
+        </View>
+        <View style={styles.summaryDivider} />
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryValue}>{threads.length}</Text>
+          <Text style={styles.summaryLabel}>Colors</Text>
+        </View>
+        <View style={styles.summaryDivider} />
+        <View style={styles.summaryItem}>
+          <Text style={styles.summaryValue}>{metadata.widthMm}×{metadata.heightMm}</Text>
+          <Text style={styles.summaryLabel}>mm</Text>
         </View>
       </View>
 
-      {/* ── Thread breakdown ─────────────────────────────────────── */}
-      <SectionHeader title="Thread Breakdown" />
+      {/* ── Thread type toggle ────────────────────────────── */}
+      <SectionLabel title="Thread Type" />
+      <View style={styles.card}>
+        <View style={styles.toggleRow}>
+          <ToggleBtn label="Polyester" active={threadType === 'polyester'} onPress={() => setThreadType('polyester')} />
+          <ToggleBtn label="Rayon"     active={threadType === 'rayon'}     onPress={() => setThreadType('rayon')} />
+        </View>
+      </View>
+
+      {/* ── Thread breakdown ─────────────────────────────── */}
+      <SectionLabel title="Thread Breakdown" />
       <View style={styles.card}>
         {estimate?.threadEstimates.map((te, i) => (
-          <View key={te.colorIndex} style={styles.threadRow}>
-            <View style={[styles.colorSwatch, { backgroundColor: threadColorHexes[i] }]} />
-            <View style={styles.threadInfo}>
-              <Text style={styles.threadLabel}>Color {te.colorIndex + 1}</Text>
-              <Text style={styles.threadSub}>
+          <View key={te.colorIndex} style={[styles.threadRow, i === (estimate.threadEstimates.length - 1) && styles.lastRow]}>
+            {/* Large color swatch */}
+            <View style={[styles.threadSwatch, { backgroundColor: threadColorHexes[i] }]} />
+            <View style={styles.threadMeta}>
+              <Text style={styles.threadName}>Thread {te.colorIndex + 1}</Text>
+              <Text style={styles.threadDetail}>
                 {te.stitchCount.toLocaleString()} st · {te.metersWithWaste.toFixed(1)} m · {te.grams.toFixed(1)} g
               </Text>
             </View>
             <Text style={styles.lineTotal}>₹{te.cost.toFixed(2)}</Text>
           </View>
         ))}
-        <SubtotalRow label="Thread total" value={estimate?.threadTotal ?? 0} />
+        <SubtotalRow label="Thread subtotal" value={estimate?.threadTotal ?? 0} />
       </View>
 
-      {/* ── Other materials ──────────────────────────────────────── */}
-      <SectionHeader title="Other Materials" />
+      {/* ── Other materials ───────────────────────────────── */}
+      <SectionLabel title="Other Materials" />
       <View style={styles.card}>
-        <MaterialInputRow
-          label="Beads"
-          unit="pieces"
-          value={beadCount}
-          lineTotal={estimate?.materials.find(m => m.kind === 'beads')?.lineTotal}
-          onChange={setBeadCount}
-        />
-        <MaterialInputRow
-          label="Sequins"
-          unit="pieces"
-          value={sequinCount}
-          lineTotal={estimate?.materials.find(m => m.kind === 'sequins')?.lineTotal}
-          onChange={setSequinCount}
-        />
-        <MaterialInputRow
-          label="Fabric / Patches"
-          unit="cm²"
-          value={fabricArea}
-          lineTotal={estimate?.materials.find(m => m.kind === 'fabric')?.lineTotal}
-          onChange={setFabricArea}
-        />
-        <MaterialInputRow
-          label="Foam (3D puff)"
-          unit="cm²"
-          value={foamArea}
-          lineTotal={estimate?.materials.find(m => m.kind === 'foam')?.lineTotal}
-          onChange={setFoamArea}
-        />
+        <MaterialRow label="Beads"          unit="pieces"  value={beadCount}   lineTotal={estimate?.materials.find(m => m.kind === 'beads')?.lineTotal}   onChange={setBeadCount} />
+        <MaterialRow label="Sequins"        unit="pieces"  value={sequinCount} lineTotal={estimate?.materials.find(m => m.kind === 'sequins')?.lineTotal} onChange={setSequinCount} />
+        <MaterialRow label="Fabric / Patch" unit="cm²"     value={fabricArea}  lineTotal={estimate?.materials.find(m => m.kind === 'fabric')?.lineTotal}  onChange={setFabricArea} />
+        <MaterialRow label="Foam (3D puff)" unit="cm²"     value={foamArea}    lineTotal={estimate?.materials.find(m => m.kind === 'foam')?.lineTotal}    onChange={setFoamArea} />
 
-        {/* Backing — toggled, auto-calculated from design dimensions */}
+        {/* Backing row */}
         <View style={styles.backingRow}>
           <TouchableOpacity
             onPress={() => setIncludeBacking(b => !b)}
             style={styles.checkboxWrap}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <View style={[styles.checkbox, includeBacking && styles.checkboxOn]}>
+            <View style={[styles.checkbox, includeBacking && styles.checkboxActive]}>
               {includeBacking && <Text style={styles.checkmark}>✓</Text>}
             </View>
           </TouchableOpacity>
           <View style={styles.backingMeta}>
-            <Text style={styles.rowLabel}>Backing / Stabilizer</Text>
-            <Text style={styles.backingAutoLabel}>
-              Auto: {backingArea.toFixed(1)} cm² (design + 20% margin)
-            </Text>
+            <Text style={styles.backingLabel}>Backing / Stabilizer</Text>
+            <Text style={styles.backingAuto}>Auto: {backingArea.toFixed(1)} cm² (+20%)</Text>
           </View>
           <Text style={[styles.lineTotal, !includeBacking && styles.dimmed]}>
             {includeBacking && backingItem ? `₹${backingItem.lineTotal.toFixed(2)}` : '—'}
@@ -224,20 +202,22 @@ export default function EstimatorScreen() {
         </View>
 
         {estimate && estimate.materialsTotal > 0 && (
-          <SubtotalRow label="Materials total" value={estimate.materialsTotal} />
+          <SubtotalRow label="Materials subtotal" value={estimate.materialsTotal} />
         )}
       </View>
 
-      {/* ── Grand total ───────────────────────────────────────────── */}
-      <SectionHeader title="Total" />
+      {/* ── Grand total card ─────────────────────────────── */}
+      <SectionLabel title="Total" />
       <View style={styles.card}>
+        {/* Subtotal row */}
         <View style={styles.priceRow}>
-          <Text style={styles.rowLabel}>Subtotal</Text>
-          <Text style={styles.rowValue}>₹{estimate?.grandTotal.toFixed(2) ?? '—'}</Text>
+          <Text style={styles.priceLabel}>Subtotal</Text>
+          <Text style={styles.priceVal}>₹{estimate?.grandTotal.toFixed(2) ?? '—'}</Text>
         </View>
 
+        {/* Margin input */}
         <View style={styles.priceRow}>
-          <Text style={styles.rowLabel}>Profit margin</Text>
+          <Text style={styles.priceLabel}>Profit margin</Text>
           <View style={styles.inputWrap}>
             <TextInput
               style={styles.input}
@@ -250,21 +230,22 @@ export default function EstimatorScreen() {
           </View>
         </View>
 
-        <View style={styles.grandTotalRow}>
-          <Text style={styles.grandTotalLabel}>Final price</Text>
+        {/* Final price — prominent */}
+        <View style={styles.grandTotal}>
+          <Text style={styles.grandTotalLabel}>Final Price</Text>
           <Text style={styles.grandTotalValue}>
             ₹{estimate?.totalWithMargin.toFixed(2) ?? '—'}
           </Text>
         </View>
       </View>
 
-      {/* ── Notes ────────────────────────────────────────────────── */}
-      <SectionHeader title="Notes (optional)" />
+      {/* ── Notes ───────────────────────────────────────── */}
+      <SectionLabel title="Notes (optional)" />
       <View style={styles.card}>
         <TextInput
           style={styles.notesInput}
           placeholder="Client name, order details…"
-          placeholderTextColor="#bbb"
+          placeholderTextColor={Colors.textTertiary}
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -273,7 +254,7 @@ export default function EstimatorScreen() {
         />
       </View>
 
-      {/* ── Actions ──────────────────────────────────────────────── */}
+      {/* ── Actions ─────────────────────────────────────── */}
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.actionBtn, styles.shareBtn]} onPress={handleShare}>
           <Text style={styles.actionBtnText}>Share</Text>
@@ -283,46 +264,40 @@ export default function EstimatorScreen() {
           onPress={handleSave}
           disabled={saving}>
           {saving
-            ? <ActivityIndicator color="#fff" />
+            ? <ActivityIndicator color={Colors.surface} />
             : <Text style={styles.actionBtnText}>{savedFlash ? 'Saved!' : 'Save Job'}</Text>
           }
         </TouchableOpacity>
       </View>
 
-      <View style={styles.bottomPad} />
+      <View style={{ height: 32 }} />
     </ScrollView>
   );
 }
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+// ── Sub-components ─────────────────────────────────────────────────────────────
 
-function SectionHeader({ title }: { title: string }) {
-  return <Text style={styles.sectionHeader}>{title}</Text>;
+function SectionLabel({ title }: { title: string }) {
+  return <Text style={styles.sectionLabel}>{title}</Text>;
 }
 
-function ToggleButton({
-  label, active, onPress,
-}: { label: string; active: boolean; onPress: () => void }) {
+function ToggleBtn({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
     <TouchableOpacity
       style={[styles.toggleBtn, active && styles.toggleBtnActive]}
-      onPress={onPress}>
-      <Text style={[styles.toggleBtnText, active && styles.toggleBtnTextActive]}>
-        {label}
-      </Text>
+      onPress={onPress}
+      activeOpacity={0.8}>
+      <Text style={[styles.toggleBtnText, active && styles.toggleBtnTextActive]}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
-function MaterialInputRow({
+function MaterialRow({
   label, unit, value, lineTotal, onChange,
-}: {
-  label: string; unit: string; value: string;
-  lineTotal: number | undefined; onChange: (v: string) => void;
-}) {
+}: { label: string; unit: string; value: string; lineTotal: number | undefined; onChange: (v: string) => void }) {
   return (
     <View style={styles.priceRow}>
-      <Text style={[styles.rowLabel, { flex: 1 }]}>{label}</Text>
+      <Text style={[styles.priceLabel, { flex: 1 }]}>{label}</Text>
       <View style={styles.inputWrap}>
         <TextInput
           style={styles.input}
@@ -331,11 +306,11 @@ function MaterialInputRow({
           keyboardType="decimal-pad"
           selectTextOnFocus
           placeholder="0"
-          placeholderTextColor="#ccc"
+          placeholderTextColor={Colors.textTertiary}
         />
         <Text style={styles.suffix}>{unit}</Text>
       </View>
-      <Text style={[styles.lineTotal, { minWidth: 60 }]}>
+      <Text style={[styles.lineTotal, { minWidth: 64 }]}>
         {lineTotal && lineTotal > 0 ? `₹${lineTotal.toFixed(2)}` : '—'}
       </Text>
     </View>
@@ -351,173 +326,155 @@ function SubtotalRow({ label, value }: { label: string; value: number }) {
   );
 }
 
-// ─── Helper ───────────────────────────────────────────────────────────────────
-
 function p2f(s: string, fallback: number): number {
   const n = parseFloat(s);
   return isNaN(n) ? fallback : n;
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
+// ── Styles ─────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  flex:    { flex: 1, backgroundColor: '#f5f5f5' },
-  content: { padding: 16 },
-  center:  { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  loadingText: { marginTop: 12, color: '#666', fontSize: 16 },
+  scroll:      { flex: 1, backgroundColor: Colors.background },
+  content:     { padding: Spacing.md },
+  center:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: Spacing.sm, ...Typography.bodySmall },
 
-  sectionHeader: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#888',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 16,
-    marginBottom: 6,
-    marginLeft: 4,
+  // Summary banner
+  summaryBanner: {
+    flexDirection: 'row',
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    alignItems: 'center',
+    ...Shadows.md,
   },
+  summaryItem: { flex: 1, alignItems: 'center' },
+  summaryValue: { fontSize: 18, fontWeight: '800', color: Colors.surface },
+  summaryLabel: { fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 2, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' },
+  summaryDivider: { width: 1, height: 32, backgroundColor: 'rgba(255,255,255,0.25)' },
+
+  // Section label
+  sectionLabel: {
+    ...Typography.label,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs,
+    marginLeft: 2,
+  },
+
+  // Card
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
     padding: 12,
     marginBottom: 4,
+    ...Shadows.sm,
   },
 
   // Thread type toggle
-  toggleRow: { flexDirection: 'row', gap: 10 },
-  toggleBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#d1d5db',
-    alignItems: 'center',
-  },
-  toggleBtnActive:     { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
-  toggleBtnText:       { fontSize: 14, color: '#666', fontWeight: '500' },
-  toggleBtnTextActive: { color: '#2563eb', fontWeight: '700' },
+  toggleRow:          { flexDirection: 'row', gap: 10 },
+  toggleBtn:          { flex: 1, paddingVertical: 11, borderRadius: Radius.md, borderWidth: 1.5, borderColor: Colors.border, alignItems: 'center' },
+  toggleBtnActive:    { borderColor: Colors.primary, backgroundColor: Colors.primaryLight },
+  toggleBtnText:      { fontSize: 14, color: Colors.textSecondary, fontWeight: '500' },
+  toggleBtnTextActive:{ color: Colors.primary, fontWeight: '700' },
 
-  // Thread breakdown rows
+  // Thread breakdown
   threadRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: Colors.divider,
+    gap: 10,
   },
-  colorSwatch: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    marginRight: 10,
-    borderWidth: 0.5,
-    borderColor: 'rgba(0,0,0,0.1)',
-  },
-  threadInfo:  { flex: 1 },
-  threadLabel: { fontSize: 14, color: '#1a1a1a', fontWeight: '500' },
-  threadSub:   { fontSize: 11, color: '#888', marginTop: 1 },
-  lineTotal:   { fontSize: 14, fontWeight: '600', color: '#1a1a1a', textAlign: 'right' },
-  dimmed:      { color: '#ccc' },
+  lastRow:      { borderBottomWidth: 0 },
+  threadSwatch: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)' },
+  threadMeta:   { flex: 1 },
+  threadName:   { fontSize: 13, fontWeight: '600', color: Colors.textPrimary },
+  threadDetail: { fontSize: 11, color: Colors.textTertiary, marginTop: 1 },
+  lineTotal:    { fontSize: 13, fontWeight: '700', color: Colors.textPrimary, textAlign: 'right' },
+  dimmed:       { color: Colors.textTertiary },
 
-  // Material input rows
+  // Material / price rows
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 9,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: Colors.divider,
   },
-  rowLabel: { fontSize: 14, color: '#374151' },
-  rowValue:  { fontSize: 14, fontWeight: '500', color: '#1a1a1a' },
-  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  priceLabel: { fontSize: 14, color: Colors.textSecondary },
+  priceVal:   { fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
+  inputWrap:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
   input: {
     width: 72,
     borderWidth: 1,
-    borderColor: '#d1d5db',
-    borderRadius: 6,
+    borderColor: Colors.border,
+    borderRadius: Radius.sm,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 6,
     fontSize: 13,
-    color: '#111827',
+    color: Colors.textPrimary,
     textAlign: 'right',
-    backgroundColor: '#f9fafb',
+    backgroundColor: Colors.background,
   },
-  suffix: { width: 44, fontSize: 11, color: '#9ca3af' },
+  suffix: { width: 46, fontSize: 11, color: Colors.textTertiary },
 
-  // Backing row (toggle + auto label)
+  // Backing
   backingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 9,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: Colors.divider,
   },
-  checkboxWrap:     { marginRight: 10 },
+  checkboxWrap: { marginRight: 10 },
   checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: '#d1d5db',
+    borderColor: Colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  checkboxOn:       { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  checkmark:        { color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 14 },
-  backingMeta:      { flex: 1 },
-  backingAutoLabel: { fontSize: 11, color: '#aaa', marginTop: 1 },
+  checkboxActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  checkmark:      { color: Colors.surface, fontSize: 13, fontWeight: '700', lineHeight: 15 },
+  backingMeta:    { flex: 1 },
+  backingLabel:   { fontSize: 14, color: Colors.textSecondary },
+  backingAuto:    { fontSize: 11, color: Colors.textTertiary, marginTop: 1 },
 
-  // Subtotal row
-  subtotalRow:   { borderTopWidth: 1, borderTopColor: '#f0f0f0', marginTop: 4 },
-  subtotalLabel: { flex: 1, fontSize: 13, color: '#555', fontWeight: '600' },
-  subtotalValue: { fontSize: 13, fontWeight: '700', color: '#1a1a1a' },
+  // Subtotal
+  subtotalRow:   { borderTopWidth: 1, borderTopColor: Colors.border, marginTop: 4 },
+  subtotalLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: Colors.textSecondary },
+  subtotalValue: { fontSize: 13, fontWeight: '700', color: Colors.textPrimary },
 
   // Grand total
-  grandTotalRow: {
+  grandTotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1.5,
-    borderTopColor: '#e5e7eb',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 2,
+    borderTopColor: Colors.primaryLight,
   },
-  grandTotalLabel: { fontSize: 16, fontWeight: '700', color: '#1a1a1a' },
-  grandTotalValue: { fontSize: 22, fontWeight: '800', color: '#2563eb' },
-
-  marginRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 9,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#f0f0f0',
-  },
+  grandTotalLabel: { ...Typography.h4 },
+  grandTotalValue: { fontSize: 28, fontWeight: '800', color: Colors.primary },
 
   // Notes
   notesInput: {
     fontSize: 14,
-    color: '#374151',
+    color: Colors.textPrimary,
     minHeight: 64,
     paddingTop: 4,
   },
 
   // Action buttons
-  actions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-  },
-  actionBtn: {
-    flex: 1,
-    paddingVertical: 15,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  shareBtn:     { backgroundColor: '#6b7280' },
-  saveBtn:      { backgroundColor: '#2563eb' },
-  saveBtnFlash: { backgroundColor: '#16a34a' },
-  actionBtnText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-
-  bottomPad: { height: 32 },
+  actions:       { flexDirection: 'row', gap: 12, marginTop: Spacing.lg },
+  actionBtn:     { flex: 1, paddingVertical: 16, borderRadius: Radius.md, alignItems: 'center', ...Shadows.sm },
+  shareBtn:      { backgroundColor: Colors.textSecondary },
+  saveBtn:       { backgroundColor: Colors.primary },
+  saveBtnFlash:  { backgroundColor: Colors.success },
+  actionBtnText: { fontSize: 15, fontWeight: '700', color: Colors.surface },
 });

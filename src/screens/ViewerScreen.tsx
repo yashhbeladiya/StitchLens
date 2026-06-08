@@ -22,17 +22,23 @@ import { parseSew } from '../parsers/sewParser';
 import { parseHus } from '../parsers/husParser';
 import type { DstParseResult } from '../parsers/dstParser';
 import StitchCanvas from '../components/StitchCanvas';
+import { saveRecentFile } from '../store/RecentFilesStore';
+import { Colors, Typography, Spacing, Radius, Shadows } from '../theme';
 
 type ViewerRouteProp = RouteProp<RootStackParamList, 'Viewer'>;
 type ViewerNavProp  = StackNavigationProp<RootStackParamList, 'Viewer'>;
 
-// Decode a base64 string to Uint8Array without relying on atob, which can
-// silently truncate in some Hermes builds when the input contains line breaks.
+const THREAD_PALETTE = [
+  '#e63946', '#457b9d', '#2a9d8f', '#e9c46a',
+  '#f4a261', '#264653', '#8338ec', '#fb5607',
+  '#06d6a0', '#118ab2',
+];
+
+// Decode base64 without relying on atob (Hermes can silently truncate on line breaks)
 function decodeBase64(b64: string): Uint8Array {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   const lookup = new Uint8Array(256);
   for (let i = 0; i < chars.length; i++) { lookup[chars.charCodeAt(i)] = i; }
-  // strip whitespace and = padding so we can handle partial last groups
   const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
   const byteLen = Math.floor(clean.length * 3 / 4);
   const out = new Uint8Array(byteLen);
@@ -58,9 +64,6 @@ export default function ViewerScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DstParseResult | null>(null);
-
-  // onLayout gives us the real pixel size of the canvas container after it renders.
-  // We start at {0,0} and only render StitchCanvas once the dimensions are known.
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -70,7 +73,6 @@ export default function ViewerScreen() {
         setError(null);
         const base64 = await RNFS.readFile(fileUri, 'base64');
         const bytes = decodeBase64(base64);
-        console.log(`[StitchLens] ${fileName}: ${bytes.length} bytes, first4=0x${[...bytes.slice(0,4)].map(b=>b.toString(16).padStart(2,'0')).join('')}`);
         const ext = fileName.toLowerCase().split('.').pop() ?? '';
         let parsed: DstParseResult;
         if (ext === 'pes')      { parsed = parsePes(bytes); }
@@ -80,37 +82,68 @@ export default function ViewerScreen() {
         else if (ext === 'sew') { parsed = parseSew(bytes); }
         else if (ext === 'hus') { parsed = parseHus(bytes); }
         else                    { parsed = parseDst(bytes); }
-        console.log(`[StitchLens] parsed: ${parsed.metadata.stitchCount} stitches, ${parsed.threads.length} threads`);
+
+        // Build color list the same way the estimator does
+        const colors = parsed.threads.map(
+          (t, i) => t.hexColor ?? THREAD_PALETTE[i % THREAD_PALETTE.length],
+        );
+
+        // Persist to recent files (non-blocking)
+        saveRecentFile(
+          fileName,
+          fileUri,
+          parsed.metadata.stitchCount,
+          parsed.threads.length,
+          parsed.metadata.widthMm,
+          parsed.metadata.heightMm,
+          parsed.threads,
+          colors,
+        );
+
         setResult(parsed);
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        console.error('[StitchLens] error:', msg);
-        setError(msg);
+        setError(e instanceof Error ? e.message : String(e));
       } finally {
         setLoading(false);
       }
     }
     loadAndParse();
-  }, [fileUri]);
+  }, [fileUri, fileName]);
 
   function onCanvasLayout(e: LayoutChangeEvent) {
     const { width, height } = e.nativeEvent.layout;
     setCanvasSize({ width, height });
   }
 
+  // ── Loading state ──────────────────────────────────────────────────────────
+
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563eb" />
-        <Text style={styles.loadingText}>Reading file…</Text>
+      <View style={styles.centerFull}>
+        <View style={styles.loadingCard}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Text style={styles.loadingTitle}>Reading file…</Text>
+          <Text style={styles.loadingFileName} numberOfLines={2}>{fileName}</Text>
+        </View>
       </View>
     );
   }
 
+  // ── Error state ────────────────────────────────────────────────────────────
+
   if (error) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>Error: {error}</Text>
+      <View style={styles.centerFull}>
+        <View style={styles.errorCard}>
+          <Text style={styles.errorIcon}>⚠</Text>
+          <Text style={styles.errorTitle}>Could not read file</Text>
+          <Text style={styles.errorMsg}>{error}</Text>
+          <TouchableOpacity
+            style={styles.errorBackBtn}
+            onPress={() => navigation.goBack()}>
+            <Text style={styles.errorBackBtnText}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -118,12 +151,12 @@ export default function ViewerScreen() {
   if (!result) { return null; }
 
   const { metadata, threads } = result;
+  const threadColors = threads.map((t, i) => t.hexColor ?? THREAD_PALETTE[i % THREAD_PALETTE.length]);
 
   return (
-    // flex: 1 makes this View fill the whole screen (minus the navigation header)
     <View style={styles.screen}>
 
-      {/* Canvas section — flex: 1 so it expands to fill whatever space remains above metadata */}
+      {/* ── Canvas ──────────────────────────────────────────────────────── */}
       <View style={styles.canvasWrapper} onLayout={onCanvasLayout}>
         {canvasSize.width > 0 && (
           <StitchCanvas
@@ -132,145 +165,344 @@ export default function ViewerScreen() {
             height={canvasSize.height}
           />
         )}
+        {/* Gesture hint overlay */}
+        <View style={styles.gestureHint} pointerEvents="none">
+          <Text style={styles.gestureHintText}>Pinch to zoom · Double-tap to reset</Text>
+        </View>
       </View>
 
-      {/* Hint bar */}
-      <View style={styles.hint}>
-        <Text style={styles.hintText}>Pinch to zoom · Double-tap to reset</Text>
-      </View>
-
-      {/* Estimate Cost button */}
+      {/* ── Estimate CTA ────────────────────────────────────────────────── */}
       <TouchableOpacity
         style={styles.estimateBtn}
-        onPress={() => navigation.navigate('Estimator', { fileName, threads, metadata })}>
+        onPress={() => navigation.navigate('Estimator', { fileName, threads, metadata })}
+        activeOpacity={0.88}>
         <Text style={styles.estimateBtnText}>Estimate Cost</Text>
+        <Text style={styles.estimateBtnArrow}>›</Text>
       </TouchableOpacity>
 
-      {/* Metadata section — fixed max height, scrollable */}
-      <ScrollView style={styles.metaScroll} contentContainerStyle={styles.metaContent}>
-        <Text style={styles.fileName}>{fileName}</Text>
+      {/* ── Metadata panel ──────────────────────────────────────────────── */}
+      <ScrollView
+        style={styles.metaScroll}
+        contentContainerStyle={styles.metaContent}
+        showsVerticalScrollIndicator={false}>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Design Info</Text>
-          {metadata.designName ? <Row label="Name" value={metadata.designName} /> : null}
-          <Row label="Stitches" value={metadata.stitchCount.toLocaleString()} />
-          <Row label="Colour changes" value={String(metadata.colorChangeCount)} />
-          <Row label="Jumps" value={String(metadata.jumpCount)} />
-          <Row label="Width" value={`${metadata.widthMm} mm`} />
-          <Row label="Height" value={`${metadata.heightMm} mm`} />
-          <Row label="Colours (parsed)" value={String(threads.length)} />
+        {/* File name chip */}
+        <View style={styles.fileNameRow}>
+          <View style={styles.fileExt}>
+            <Text style={styles.fileExtText}>
+              {fileName.split('.').pop()?.toUpperCase() ?? 'EMB'}
+            </Text>
+          </View>
+          <Text style={styles.fileNameText} numberOfLines={1}>{fileName}</Text>
         </View>
 
+        {/* Stats cards row */}
+        <View style={styles.statsRow}>
+          <StatChip label="Stitches" value={metadata.stitchCount.toLocaleString()} />
+          <StatChip label="Colors"   value={String(threads.length)} />
+          <StatChip label="Jumps"    value={String(metadata.jumpCount)} />
+        </View>
+
+        {/* Design info card */}
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Thread Breakdown</Text>
-          {threads.map(thread => (
-            <Row
-              key={thread.colorIndex}
-              label={`Thread ${thread.colorIndex + 1}`}
-              value={`${thread.stitches.length.toLocaleString()} stitches`}
-            />
+          <Text style={styles.cardLabel}>Design Info</Text>
+          {metadata.designName ? <InfoRow label="Name"   value={metadata.designName} /> : null}
+          <InfoRow label="Width"   value={`${metadata.widthMm} mm`} />
+          <InfoRow label="Height"  value={`${metadata.heightMm} mm`} />
+          <InfoRow label="Changes" value={String(metadata.colorChangeCount)} isLast />
+        </View>
+
+        {/* Thread breakdown card */}
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>Thread Breakdown</Text>
+          {threads.map((thread, i) => (
+            <View key={thread.colorIndex} style={[styles.threadRow, i === threads.length - 1 && styles.lastRow]}>
+              {/* Large color swatch circle */}
+              <View style={[styles.threadSwatch, { backgroundColor: threadColors[i] }]} />
+              <View style={styles.threadInfo}>
+                <Text style={styles.threadName}>Thread {thread.colorIndex + 1}</Text>
+                <Text style={styles.threadStitches}>
+                  {thread.stitches.length.toLocaleString()} stitches
+                </Text>
+              </View>
+              {/* Color hex chip */}
+              <View style={[styles.hexChip, { borderColor: threadColors[i] }]}>
+                <Text style={[styles.hexChipText, { color: threadColors[i] }]}>
+                  {threadColors[i].toUpperCase()}
+                </Text>
+              </View>
+            </View>
           ))}
         </View>
+
+        <View style={{ height: Spacing.md }} />
       </ScrollView>
     </View>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+// ── Sub-components ─────────────────────────────────────────────────────────────
+
+function StatChip({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View style={styles.statChip}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
+function InfoRow({ label, value, isLast }: { label: string; value: string; isLast?: boolean }) {
+  return (
+    <View style={[styles.infoRow, isLast && styles.lastRow]}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue}>{value}</Text>
+    </View>
+  );
+}
+
+// ── Styles ─────────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: Colors.background,
   },
-  canvasWrapper: {
-    flex: 1,          // fills all space above the metadata panel
-    margin: 12,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#fff',
-    elevation: 2,     // Android drop shadow
-  },
-  hint: {
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  hintText: {
-    fontSize: 11,
-    color: '#999',
-    letterSpacing: 0.3,
-  },
-  metaScroll: {
-    maxHeight: 260,   // metadata panel never taller than 260dp; shrinks if screen is small
-    flexShrink: 1,
-  },
-  metaContent: {
-    padding: 12,
-    paddingTop: 4,
-  },
-  center: {
+
+  // Loading / Error states
+  centerFull: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    backgroundColor: Colors.background,
+    padding: Spacing.lg,
   },
-  loadingText: {
-    marginTop: 12,
-    color: '#666',
-    fontSize: 16,
+  loadingCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    width: '100%',
+    ...Shadows.md,
   },
-  errorText: {
-    color: '#dc2626',
-    fontSize: 15,
+  loadingTitle: {
+    ...Typography.h3,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs,
+  },
+  loadingFileName: {
+    ...Typography.caption,
     textAlign: 'center',
+    maxWidth: 220,
   },
-  fileName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1a1a1a',
-    marginBottom: 8,
+  errorCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    width: '100%',
+    ...Shadows.md,
   },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 10,
+  errorIcon: { fontSize: 36, marginBottom: Spacing.sm },
+  errorTitle: {
+    ...Typography.h3,
+    marginBottom: Spacing.sm,
+    color: Colors.error,
   },
-  cardTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#888',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
+  errorMsg: {
+    ...Typography.bodySmall,
+    textAlign: 'center',
+    marginBottom: Spacing.lg,
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 5,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#f0f0f0',
-  },
-  rowLabel: { fontSize: 14, color: '#444' },
-  rowValue: { fontSize: 14, fontWeight: '500', color: '#1a1a1a' },
-  estimateBtn: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    backgroundColor: '#2563eb',
+  errorBackBtn: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.xl,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: Radius.md,
+  },
+  errorBackBtnText: {
+    ...Typography.h4,
+    color: Colors.surface,
+  },
+
+  // Canvas
+  canvasWrapper: {
+    flex: 1,
+    margin: 12,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    backgroundColor: Colors.surface,
+    ...Shadows.md,
+  },
+  gestureHint: {
+    position: 'absolute',
+    bottom: 8,
+    left: 0,
+    right: 0,
     alignItems: 'center',
   },
+  gestureHintText: {
+    fontSize: 10,
+    color: Colors.textTertiary,
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
+
+  // Estimate button
+  estimateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: 12,
+    marginBottom: 8,
+    backgroundColor: Colors.primary,
+    paddingVertical: 13,
+    borderRadius: Radius.md,
+    gap: 4,
+    ...Shadows.sm,
+  },
   estimateBtnText: {
-    color: '#fff',
     fontSize: 15,
+    fontWeight: '700',
+    color: Colors.surface,
+  },
+  estimateBtnArrow: {
+    fontSize: 20,
+    color: Colors.surface,
+    lineHeight: 22,
+    fontWeight: '300',
+  },
+
+  // Metadata panel
+  metaScroll: {
+    maxHeight: 300,
+    flexShrink: 1,
+  },
+  metaContent: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+  },
+
+  // File name row
+  fileNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  fileExt: {
+    backgroundColor: Colors.primaryLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.sm,
+  },
+  fileExtText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.primary,
+    letterSpacing: 0.5,
+  },
+  fileNameText: {
+    flex: 1,
+    ...Typography.h4,
+  },
+
+  // Stats chips
+  statsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  statChip: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    padding: 10,
+    alignItems: 'center',
+    ...Shadows.sm,
+  },
+  statValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
+  statLabel: {
+    ...Typography.caption,
+    marginTop: 2,
+  },
+
+  // Info card
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    padding: 12,
+    marginBottom: 8,
+    ...Shadows.sm,
+  },
+  cardLabel: {
+    ...Typography.label,
+    marginBottom: 8,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.divider,
+  },
+  lastRow: {
+    borderBottomWidth: 0,
+  },
+  infoLabel: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+  },
+  infoValue: {
+    fontSize: 13,
     fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+
+  // Thread row
+  threadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.divider,
+    gap: 10,
+  },
+  threadSwatch: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
+  },
+  threadInfo: { flex: 1 },
+  threadName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  threadStitches: {
+    fontSize: 11,
+    color: Colors.textTertiary,
+    marginTop: 1,
+  },
+  hexChip: {
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  hexChipText: {
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
 });
